@@ -56,10 +56,12 @@ design; only its version number changed, and it was not rebuilt.
 ### Fixed
 - The import and export icons were the wrong way round.
 
+### Tested
+- Linux, with real playback: the spectrum moves while playing, and its space
+  closes when paused.
+
 ### Not tested
 - The Windows files were built, but not started on Windows.
-- Real playback with the new design: the test session had no sound, so the
-  moving spectrum was only simulated.
 
 ## 0.4.1 (2026-12-29)
 
