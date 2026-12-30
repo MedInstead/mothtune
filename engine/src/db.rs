@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS files(
   status INTEGER NOT NULL DEFAULT 0,      -- 0 available, 1 missing, 2 offline, 3 unreadable
   missing_since INTEGER,
   fingerprint TEXT,
-  uuid TEXT,                               -- read from the configured UUID tag, never generated
+  uuid TEXT,                               -- as in the configured UUID tag of the file
   identity TEXT NOT NULL DEFAULT '',       -- 'u:<uuid>' or 'f:<id>'
   title TEXT, artist TEXT, album TEXT, albumartist TEXT, genre TEXT, composer TEXT,
   date TEXT, year INTEGER, tracknumber INTEGER, totaltracks INTEGER, discnumber INTEGER,
@@ -278,7 +278,7 @@ fn migrate_playlists(c: &Connection) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Random v4-formatted identifier for playlists (not a track UUID, never read from tags).
+/// Random v4 UUID: for playlists, and for tracks when the user asks for one (see `uuids`).
 pub fn new_uuid() -> String {
     let mut b: [u8; 16] = rand::random();
     b[6] = (b[6] & 0x0f) | 0x40;

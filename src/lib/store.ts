@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { call, on } from './api';
+import { bridge, call, on } from './api';
 import { defaultPresentation, Presentation } from './meta';
 import { invalidateTracks } from './tracks';
 
@@ -184,6 +184,14 @@ export interface LyricsJob {
   current?: string;
 }
 
+/** Writing UUIDs into files. */
+export interface UuidJob {
+  job: number;
+  done: number;
+  total: number;
+  current?: string;
+}
+
 export interface Toast {
   id: number;
   text: string;
@@ -225,6 +233,7 @@ interface Store {
   queueVersion: number;
   /** Running "find lyrics online" job for several tracks. */
   lyricsJob: LyricsJob | null;
+  uuidJob: UuidJob | null;
   navigate: (v: View) => void;
   goBack: () => void;
   goForward: () => void;
@@ -262,6 +271,7 @@ export const useStore = create<Store>((set, get) => ({
   accent: null,
   queueVersion: 0,
   lyricsJob: null,
+  uuidJob: null,
   navigate: (v) => {
     const cur = get().view;
     if (JSON.stringify(cur) === JSON.stringify(v)) return;
@@ -370,6 +380,21 @@ export async function boot() {
     const msg = `Lyrics: ${parts.join(', ')}`;
     useStore.getState().toast(msg, d.failed && !d.found ? 'error' : 'ok', d.errors?.length ? { label: 'Details', run: () => alertErrors('Lyrics', d.errors) } : undefined);
   });
+  on('uuid.progress', (d) => useStore.setState({ uuidJob: d }));
+  on('uuid.done', (d) => {
+    finishedUuidJobs.add(d.job);
+    useStore.setState({ uuidJob: null });
+    const parts = [`${d.written.toLocaleString()} written`];
+    if (d.skipped) parts.push(`${d.skipped.toLocaleString()} skipped (changed meanwhile)`);
+    if (d.failed) parts.push(`${d.failed.toLocaleString()} failed, those files are unchanged`);
+    const msg = `UUIDs${d.stopped ? ' (stopped)' : ''}: ${parts.join(', ')}`;
+    const action = d.failed
+      ? { label: 'Details', run: () => alertErrors('UUIDs', [...d.errors, ...(d.replaced ? ['', `Replaced text was saved in ${d.replaced}`] : [])]) }
+      : d.replaced
+        ? { label: 'Show old text', run: () => bridge.reveal(d.replaced) }
+        : undefined;
+    useStore.getState().toast(msg, d.failed ? 'error' : 'ok', action);
+  });
   on('player.error', (d) => s.toast(d.message + (d.path ? ` — ${d.path}` : ''), 'error'));
   on('library.warning', (d) => s.toast(d.message, 'error'));
   on('fatal', (d) => useStore.setState({ fatal: d.message }));
@@ -379,6 +404,9 @@ export async function boot() {
 }
 
 let infoTimer: number | undefined;
+
+/** UUID jobs that ended; a very short one can end before its start is reported. */
+export const finishedUuidJobs = new Set<number>();
 
 // set by components/ui (avoids an import cycle)
 export let alertErrors: (title: string, lines: string[]) => void = () => {};

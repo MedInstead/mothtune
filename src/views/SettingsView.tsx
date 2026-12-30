@@ -6,12 +6,13 @@ import { ALL_CONTROLS, defaultUi, useStore } from '../lib/store';
 import { Area, defaultPresentation, DISPLAY_FIELDS, fieldLabel, fieldText, FieldStyle, Presentation, styleFor } from '../lib/meta';
 import { fetchTracks, Track } from '../lib/tracks';
 import { Icon } from '../components/Icon';
-import { confirmDialog, Segmented, Slider, Toggle, pressable } from '../components/ui';
+import { confirmDialog, prompt, Segmented, Slider, Toggle, pressable } from '../components/ui';
 import { addFolders } from '../components/Sidebar';
 import { showExport, showImport } from './StatsView';
 import { controlLabel } from '../components/PlayBar';
 import { LibraryView } from './LibraryView';
 import { resetPlayCounts } from '../lib/actions';
+import { addUuids } from '../lib/uuids';
 import { Spectrum } from '../components/Spectrum';
 
 const SECTIONS = [
@@ -134,55 +135,145 @@ function LibrarySettings() {
   );
 }
 
+/** What is worth knowing about the tags offered for UUIDs. */
+const UUID_TAGS: Record<string, string> = {
+  UUID: 'Made for this. Other players ignore it.',
+  ALBUM: 'Other players show it as the album name.',
+  MUSICBRAINZ_TRACKID: 'Filled in by MusicBrainz Picard. Best left to it.',
+  COMMENT: 'Other players show it as the comment.',
+  GROUPING: 'Rarely used by other players.',
+  DESCRIPTION: 'Rarely used by other players.',
+};
+
+interface TagUse {
+  tag: string;
+  uuid: number;
+  distinct: number;
+  other: number;
+  empty: number;
+}
+
 function IdentitySettings() {
   const cfg = useStore((s) => s.config);
   const setConfig = useStore((s) => s.setConfig);
-  const info = useStore((s) => s.info);
-  const [tag, setTag] = useState(cfg.uuid_tag);
+  const counts = useStore((s) => s.info?.counts);
+  const libVersion = useStore((s) => s.libVersion);
+  const busy = useStore((s) => !!s.uuidJob);
+  const navigate = useStore((s) => s.navigate);
+  const [use, setUse] = useState<{ total: number; tags: TagUse[] } | null>(null);
+  const current = cfg.uuid_tag.trim().toUpperCase();
+  useEffect(() => {
+    let live = true;
+    call('uuid.tags').then((r) => live && setUse(r), () => {});
+    return () => {
+      live = false;
+    };
+  }, [current, libVersion]);
+
+  const now = use?.tags.find((t) => t.tag === current);
+  // only advise a change while the chosen tag is not really in use
+  const settled = !use || !now || now.uuid * 2 >= use.total;
+  const filled = use?.tags.filter((t) => t.uuid * 2 >= use.total && t.distinct >= t.uuid * 0.95).sort((a, b) => b.uuid - a.uuid)[0];
+  const advised = settled || !use?.total ? null : (filled?.tag ?? 'UUID');
+
+  const choose = async (tag: string) => {
+    if (!tag || tag === current) return;
+    const has = use?.tags.find((t) => t.tag === tag)?.uuid;
+    const next =
+      has === undefined
+        ? ''
+        : has
+          ? `\n\n${plural(has, 'track')} already ${has === 1 ? 'has' : 'have'} a UUID there.`
+          : '\n\nNo track has a UUID there yet. Afterwards you can copy the ones you have now, or add new ones, on this page.';
+    const ok = await confirmDialog(
+      'Change the UUID tag',
+      `Recognise tracks by the tag ${tag} from now on?${next}\n\nNo file is changed. Ratings and play counts that belong to the UUIDs in ${current} are kept, but only shown again once the tracks have the same UUIDs in the new tag, or when you switch back.\n\nUse the same tag on all your devices.`,
+      'Change',
+    );
+    if (ok) setConfig({ uuid_tag: tag });
+  };
+  const missing = counts?.no_uuid ?? 0;
+  const shared = counts?.conflicts ?? 0;
+
   return (
     <>
       <h2>Track identity (UUID)</h2>
       <p className="muted">
-        Mothtune reads each track's UUID from a tag and never creates, copies or migrates UUIDs. Ratings and play counts are stored in Mothtune's own
-        database and follow the UUID, so they survive moves, renames and tag edits. Tracks without a UUID work normally; their data follows the file.
+        A UUID is a unique code saved inside a music file. Mothtune recognises the track by it, so ratings, play counts and playlists stay with the song when
+        the file is renamed, moved or used on another device. Tracks without one work too, but their data stays on this computer.
       </p>
-      <div className="settings-grid">
-        <label className="row">
-          <span>UUID tag</span>
-          <input list="uuid-tags" value={tag} onChange={(e) => setTag(e.target.value.toUpperCase())} style={{ width: 240 }} />
-          <datalist id="uuid-tags">
-            {['ALBUM', 'MUSICBRAINZ_TRACKID', 'COMMENT', 'UUID', 'GROUPING', 'DESCRIPTION'].map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-          <button className="btn small primary" disabled={!tag.trim() || tag.trim() === cfg.uuid_tag} onClick={async () => {
-            if (await confirmDialog('Change UUID tag', `Read track identity from "${tag.trim()}" from now on?\n\nNo file is modified: values are not copied, migrated or overwritten, and the "${cfg.uuid_tag}" tag stays untouched. Tracks without a UUID in "${tag.trim()}" become unidentified: ratings and play counts stored under their old UUID are kept but not shown until you switch back.\n\nUse the same tag on all your devices.`, 'Change')) {
-              setTag(tag.trim());
-              setConfig({ uuid_tag: tag.trim() });
-            }
-          }}>
-            Apply
-          </button>
-        </label>
-        <Toggle value={cfg.uuid_strict} onChange={(v) => setConfig({ uuid_strict: v })} label="Only accept UUID-formatted values" hint="Ignore values that don't look like a UUID (e.g. a normal album name), treating those tracks as unidentified instead of creating false duplicates." />
-      </div>
       <div className="kpis small">
         <div className="kpi">
-          <b>{(info?.counts?.total - info?.counts?.no_uuid || 0).toLocaleString()}</b>
-          <span>identified tracks</span>
+          <b>{((counts?.total ?? 0) - missing).toLocaleString()}</b>
+          <span>Tracks with a UUID</span>
         </div>
         <div className="kpi">
-          <b>{(info?.counts?.no_uuid ?? 0).toLocaleString()}</b>
-          <span>without UUID</span>
+          <b>{missing.toLocaleString()}</b>
+          <span>Without UUID</span>
         </div>
         <div className="kpi">
-          <b>{(info?.counts?.conflicts ?? 0).toLocaleString()}</b>
-          <span>duplicate UUIDs</span>
+          <b>{shared.toLocaleString()}</b>
+          <span>Shared UUIDs</span>
         </div>
       </div>
-      <button className="btn ghost" onClick={() => useStore.getState().navigate({ kind: 'settings', section: 'health', sub: 'conflicts' })}>
-        Review conflicts in Library health
+      {(missing > 0 || shared > 0) && (
+        <div className="btn-row">
+          {missing > 0 && (
+            <button className="btn primary" disabled={busy} onClick={() => addUuids(null)}>
+              Add UUIDs to {plural(missing, 'track')}…
+            </button>
+          )}
+          {missing > 0 && (
+            <button className="btn ghost" onClick={() => navigate({ kind: 'settings', section: 'health', sub: 'no_uuid' })}>
+              Show these tracks
+            </button>
+          )}
+          {shared > 0 && (
+            <button className="btn ghost" onClick={() => navigate({ kind: 'settings', section: 'health', sub: 'conflicts' })}>
+              Review shared UUIDs
+            </button>
+          )}
+        </div>
+      )}
+
+      <h2>UUID tag</h2>
+      <p className="muted">The tag that holds the UUID in your files. Choose the same one on all your devices.</p>
+      <div className="uuid-tags" role="radiogroup" aria-label="UUID tag">
+        {use?.tags.map((t) => (
+          <button key={t.tag} className={'uuid-tag' + (t.tag === current ? ' on' : '')} role="radio" aria-checked={t.tag === current} disabled={busy} onClick={() => choose(t.tag)}>
+            <span className="uuid-radio" />
+            <span className="grow">
+              <span className="uuid-tag-name">
+                {t.tag}
+                {t.tag === current && <em>In use</em>}
+                {t.tag === advised && <em className="advised">Recommended</em>}
+              </span>
+              <small>{UUID_TAGS[t.tag] ?? 'Chosen by you.'}</small>
+            </span>
+            <small className="uuid-tag-use">
+              {t.uuid ? plural(t.uuid, 'UUID') : 'No UUIDs'}
+              {t.other > 0 && <span>{t.other.toLocaleString()} with other text</span>}
+            </small>
+          </button>
+        ))}
+      </div>
+      <button
+        className="btn ghost"
+        onClick={async () => {
+          const t = await prompt('Another tag', 'Name of the tag', '', 'Continue');
+          if (t) choose(t.trim().toUpperCase());
+        }}
+      >
+        Another tag…
       </button>
+      <div className="settings-grid" style={{ marginTop: 14 }}>
+        <Toggle
+          value={cfg.uuid_strict}
+          onChange={(v) => setConfig({ uuid_strict: v })}
+          label="Only accept real UUIDs"
+          hint="Other text in the tag, such as a normal album name, is ignored. Keep this on unless you use codes of your own."
+        />
+      </div>
     </>
   );
 }
@@ -758,10 +849,18 @@ function StatsSettings() {
 }
 
 function HealthSettings({ sub }: { sub?: string }) {
+  const scanning = useStore((s) => !!s.scan);
   return (
     <>
-      <h2>Library health</h2>
-      <p className="muted">Files that need attention. Nothing here is changed automatically.</p>
+      <div className="health-head">
+        <div className="grow">
+          <h2>Library health</h2>
+          <p className="muted">Tracks that need attention. Nothing is changed until you choose to.</p>
+        </div>
+        <button className="btn ghost" disabled={scanning} onClick={() => call('library.rescan')}>
+          <Icon name="refresh" size={15} /> {scanning ? 'Scanning…' : 'Scan again'}
+        </button>
+      </div>
       <div className="health-embed">
         <LibraryView view={{ kind: 'health', sub }} embedded />
       </div>

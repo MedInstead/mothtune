@@ -12,6 +12,43 @@ Versions 0.1 and 0.2 and the first Android app are described in
 
 ## Unreleased
 
+Linux and Windows. The Android app has the same engine but no buttons for the new
+UUID functions yet.
+
+### Added
+- **Mothtune can write UUIDs into your files.** Until now it only read them.
+  Settings, Library health, "Without UUID" gives them to the selected tracks or to
+  the whole list; Track identity has a button for the whole library.
+  - Only the UUID tag is written, with the same checks as the tag editor (the sound
+    must stay identical). Ratings, play counts and playlists stay with the tracks.
+  - Tracks that already have a UUID are never changed.
+  - Other text in the tag, such as a real album name, is kept unless you choose to
+    replace it. The old text is then saved in a list first (`replaced-tags` in the
+    data folder).
+  - After choosing another UUID tag, the UUIDs can be copied over from the old tag,
+    so nothing is lost.
+  - Writing runs in the background and can be stopped.
+- Library health, "Shared UUIDs": gives duplicates a UUID of their own. One file of
+  each group keeps the old UUID and its ratings and play counts.
+- Track identity shows what each tag holds in your library and recommends one if the
+  chosen tag is not in use. The README explains how to set up UUIDs.
+
+### Changed
+- Library health has a row of numbers that open the lists, starts with the first
+  list that has something in it, and has a "Scan again" button. Tracks that share a
+  UUID stand next to each other. "Forget" also works for selected tracks only.
+
+### Fixed
+- After adding a UUID in the tag editor, the rating of the track was not shown until
+  the next scan, and the numbers in Library health were out of date.
+- Library health in a small window: the track list had no room and could not be seen.
+
+### Known limits
+- WMA files can hold a UUID in `ALBUM`, `COMMENT` or `MUSICBRAINZ_TRACKID`, but not in
+  `UUID`, `GROUPING` or `DESCRIPTION`. Mothtune says so; the tags stay as they were.
+- Tested on Linux with throwaway files in every supported format. Not yet tried on
+  Windows.
+
 ### Documentation
 - Added this changelog.
 - The old development notes ("ASSUMPTIONS" and "Made in Windows") are now one

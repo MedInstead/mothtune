@@ -994,12 +994,149 @@ input[type='range']:hover::-webkit-slider-thumb {
 .welcome h1 {
   font-size: 34px;
 }
-.health-tabs {
+.health-head {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding-right: 4px;
+}
+.health-panel p {
+  margin: 0 0 10px;
+  max-width: 760px;
+}
+.kpis.health-kpis {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 8px 0 12px;
+  overflow: hidden;
+}
+.health-kpis .kpi {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.health-kpis .kpi + .kpi {
+  border-left: 1px solid var(--line);
+}
+.health-kpis .kpi:hover {
+  background: var(--hover);
+}
+.health-kpis .kpi.on {
+  background: var(--sel);
+}
+.health-kpis .kpi:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--r-l);
+}
+.health-kpis .kpi.none b {
+  color: var(--fg3);
+}
+.health-kpis .kpi.on span {
+  color: var(--fg);
+}
+.health-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+}
+.health-actions:empty {
+  display: none;
+}
+.uuid-tags {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  margin: 10px 0;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  overflow: hidden;
+}
+.uuid-tag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px 9px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.uuid-tag + .uuid-tag {
+  border-top: 1px solid var(--line);
+}
+.uuid-tag:hover {
+  background: var(--hover);
+}
+.uuid-tag:focus-visible {
+  outline-offset: -2px;
+}
+.uuid-tag small {
+  color: var(--fg2);
+  font-size: 12px;
+}
+.uuid-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fg3);
+}
+.uuid-tag.on .uuid-radio {
+  border: 5px solid var(--accent);
+}
+.uuid-tag .grow {
+  display: flex;
+  flex-direction: column;
+}
+.uuid-tag-name {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.uuid-tag-name em {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg2);
+}
+.uuid-tag-name em.advised {
+  color: var(--accent);
+}
+.uuid-tag-use {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.uuid-dialog p {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.uuid-choice {
+  display: flex;
+  flex-direction: column;
   align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+}
+.uuid-choice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.uuid-choice .toggle-row {
+  width: 100%;
 }
 
 /* ---------------------------------------------------------------- track views */
@@ -3303,6 +3440,24 @@ textarea {
 }
 .page.library-page.embedded .trackview {
   margin: 0 0 0 -24px;
+}
+/* small window: the page scrolls and the list keeps a height of its own */
+@container main (max-width: 620px) {
+  .settings-body.wide {
+    overflow-y: auto;
+    padding-right: 24px;
+  }
+  .health-embed {
+    flex: none;
+  }
+  .page.library-page.embedded .trackview {
+    flex: none;
+    height: 380px;
+    margin-right: -24px;
+  }
+  .health-kpis .kpi {
+    padding: 10px 6px 10px 10px;
+  }
 }
 .btn-row {
   display: flex;

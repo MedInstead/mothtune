@@ -94,6 +94,29 @@ function Main() {
   }
 }
 
+/** Progress of writing UUIDs, with a stop button. */
+function UuidJobBar() {
+  const job = useStore((s) => s.uuidJob);
+  if (!job) return null;
+  return (
+    <div className="job-bar" role="status">
+      <Icon name="tag" size={15} />
+      <div className="job-text">
+        <div>
+          Writing UUIDs… {job.done.toLocaleString()} of {job.total.toLocaleString()}
+        </div>
+        {job.current && <div className="muted small ellipsis">{job.current}</div>}
+        <div className="job-progress">
+          <div style={{ width: (job.total ? (job.done / job.total) * 100 : 0) + '%' }} />
+        </div>
+      </div>
+      <button className="btn small ghost" onClick={() => call('uuid.cancel', { job: job.job })}>
+        Stop
+      </button>
+    </div>
+  );
+}
+
 /** Progress of "find lyrics online" for several tracks, with a stop button. */
 function LyricsJobBar() {
   const job = useStore((s) => s.lyricsJob);
@@ -228,6 +251,7 @@ export default function App() {
         </>
       )}
       <LyricsJobBar />
+      <UuidJobBar />
       <ModalHost />
       <MenuHost />
       <Toasts />

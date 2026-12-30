@@ -26,6 +26,7 @@ mod storage;
 #[cfg(target_os = "android")]
 mod android;
 mod sync;
+mod uuids;
 
 use anyhow::{anyhow, Context};
 use ctx::Ctx;
@@ -45,7 +46,7 @@ struct App {
     write_lock: Mutex<()>,
     sync_lock: Mutex<()>,
     sync_state: Mutex<SyncState>,
-    /// Background jobs the user asked to stop (lyrics fetching).
+    /// Background jobs the user asked to stop (lyrics, UUIDs).
     cancelled: Mutex<std::collections::HashSet<u64>>,
 }
 
@@ -806,6 +807,34 @@ impl App {
                 Ok(json!({"job": job}))
             }
 
+            // ------------------------------------------------------------- UUIDs
+            "uuid.tags" => {
+                let cfg = ctx.cfg.read().clone();
+                with_conn(ctx, |c| uuids::tags(c, &cfg))
+            }
+            "uuid.plan" => {
+                let req: uuids::Request = serde_json::from_value(p)?;
+                let cfg = ctx.cfg.read().clone();
+                with_conn(ctx, |c| uuids::plan(c, &cfg, &req))
+            }
+            "uuid.assign" => {
+                let req: uuids::Request = serde_json::from_value(p)?;
+                let cfg = ctx.cfg.read().clone();
+                if uuids::tag_name(&cfg).is_empty() || req.tag.trim().to_uppercase() != uuids::tag_name(&cfg) {
+                    return Err(anyhow!("the UUID tag has changed; please check and start again"));
+                }
+                let ids = with_conn(ctx, |c| uuids::targets(c, &cfg, &req))?;
+                let job: u64 = rand::random::<u32>() as u64;
+                let total = ids.len();
+                let me = self.clone();
+                std::thread::spawn(move || me.uuid_job(job, cfg, req, ids));
+                Ok(json!({"job": job, "total": total}))
+            }
+            "uuid.cancel" => {
+                self.cancelled.lock().insert(p.get("job").and_then(|v| v.as_u64()).unwrap_or(0));
+                Ok(json!(true))
+            }
+
             // ------------------------------------------------------------ artwork
             "art.get" => {
                 let id = p_i64(&p, "file_id")?;
@@ -1096,6 +1125,7 @@ impl App {
         let mut loaded = std::collections::BTreeMap::new();
         let total = req.file_ids.len();
         let mut results = vec![];
+        let mut identified = false;
         let cfg = ctx.cfg.read().clone();
         for (i, id) in req.file_ids.iter().enumerate() {
             let row: Option<(String, i64, i64)> = with_conn(ctx, |c| Ok(c.query_row("SELECT path, root_id, status FROM files WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?)).ok();
@@ -1106,17 +1136,7 @@ impl App {
                     let r = metadata::write_file(Path::new(&path), &set, &req.pictures, &mut loaded);
                     // refresh the library entry from the file
                     let row = library::read_file(Path::new(&path), &cfg);
-                    let _ = with_conn(ctx, |c| {
-                        let ident = |c: &rusqlite::Connection| c.query_row("SELECT identity FROM files WHERE id=?1", [id], |r| r.get::<_, String>(0));
-                        let old = ident(c)?;
-                        library::update_row(c, *id, root, &row)?;
-                        // the UUID tag itself was edited: playlists follow the file,
-                        // unless another file still carries the old UUID
-                        if old != ident(c)? && !c.prepare("SELECT 1 FROM files WHERE identity=?1")?.exists([&old])? {
-                            playlists::follow(c, &HashMap::from([(old, ident(c)?)]))?;
-                        }
-                        Ok(())
-                    });
+                    identified |= with_conn(ctx, |c| uuids::refresh(c, *id, root, &row)).unwrap_or(false);
                     r
                 }
             };
@@ -1129,6 +1149,53 @@ impl App {
         let _ = with_conn(ctx, |c| db::rebuild_counts(c));
         ctx.event("meta.done", json!({"job": job, "results": results}));
         ctx.event("tracks.changed", json!({"ids": req.file_ids}));
+        if identified {
+            // the numbers in Library health are different now
+            ctx.event("library.changed", json!({}));
+        }
+    }
+
+    /// Writes UUIDs into `ids`, one file at a time (see `uuids`).
+    fn uuid_job(self: Arc<Self>, job: u64, cfg: config::EngineConfig, req: uuids::Request, ids: Vec<i64>) {
+        let ctx = &self.ctx;
+        let total = ids.len();
+        let (mut done, mut written, mut skipped) = (0usize, 0usize, 0usize);
+        let mut errors: Vec<String> = vec![];
+        let mut replaced = uuids::Replaced::new(&self.data_dir(), &uuids::tag_name(&cfg));
+        let mut stopped = false;
+        for id in &ids {
+            // also when another tag is chosen meanwhile: this one is no longer wanted
+            if self.cancelled.lock().remove(&job) || !uuids::same_rules(&ctx.cfg.read(), &cfg) {
+                stopped = true;
+                break;
+            }
+            let name: String =
+                with_conn(ctx, |c| Ok(c.query_row("SELECT filename FROM files WHERE id=?1", [id], |r| r.get(0))?)).unwrap_or_else(|_| format!("#{id}"));
+            ctx.event("uuid.progress", json!({"job": job, "done": done, "total": total, "current": name}));
+            let r = {
+                let _g = self.write_lock.lock();
+                with_conn(ctx, |c| uuids::give(c, &cfg, *id, &req, &mut replaced))
+            };
+            match r {
+                Ok(uuids::Outcome::Written) => written += 1,
+                Ok(uuids::Outcome::Skipped) => skipped += 1,
+                Err(e) => errors.push(format!("{name}: {e:#}")),
+            }
+            done += 1;
+        }
+        self.cancelled.lock().remove(&job);
+        if !uuids::same_rules(&ctx.cfg.read(), &cfg) {
+            // the last file was still recognised by the old tag
+            let _ = self.lib.reidentify();
+        }
+        let _ = with_conn(ctx, |c| db::rebuild_counts(c));
+        ctx.event(
+            "uuid.done",
+            json!({"job": job, "total": total, "written": written, "skipped": skipped, "failed": errors.len(), "errors": errors,
+                   "stopped": stopped, "renew": req.renew, "replaced": replaced.path()}),
+        );
+        ctx.event("library.changed", json!({}));
+        ctx.event("playlists.changed", json!({}));
     }
 }
 

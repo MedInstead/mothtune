@@ -11,9 +11,10 @@ import { reviewUnresolved, applyClipboardCover, exportPlaylist, findLyrics, fold
 import { TrackView } from '../components/TrackView';
 import { Icon } from '../components/Icon';
 import { cleanGroup, ConditionBuilder, emptyGroup, Group } from '../components/ConditionBuilder';
-import { confirmDialog, MenuItem, openMenu, prompt, Segmented } from '../components/ui';
+import { confirmDialog, MenuItem, openMenu, prompt } from '../components/ui';
 import { PlaylistCover } from '../components/PlaylistCover';
 import { editSmartPlaylist } from './SmartEditor';
+import { firstHealthTab, HealthPanel, healthEmpty } from '../components/HealthPanel';
 import { DisplayModeSwitch } from '../components/DisplayModeSwitch';
 
 function titleFor(v: View, playlists: any[]): string {
@@ -33,14 +34,6 @@ function titleFor(v: View, playlists: any[]): string {
   }
 }
 
-export const HEALTH_TABS = [
-  { value: 'conflicts', label: 'UUID conflicts' },
-  { value: 'missing', label: 'Missing' },
-  { value: 'offline', label: 'Offline' },
-  { value: 'unreadable', label: 'Unreadable' },
-  { value: 'no_uuid', label: 'No UUID' },
-];
-
 const presetFilter = (v: View): Group | null => (v.kind === 'search' && v.filter ? v.filter : null);
 
 export function LibraryView({ view, embedded = false }: { view: View; embedded?: boolean }) {
@@ -57,7 +50,8 @@ export function LibraryView({ view, embedded = false }: { view: View; embedded?:
   const [debounced, setDebounced] = useState(initText);
   const [showFilter, setShowFilter] = useState(view.kind === 'search');
   const [filter, setFilter] = useState<Group>(presetFilter(view) ?? emptyGroup());
-  const [healthTab, setHealthTab] = useState<string>(view.kind === 'health' ? view.sub ?? 'conflicts' : 'conflicts');
+  const [healthTab, setHealthTab] = useState<string>(() => (view.kind === 'health' && view.sub) || firstHealthTab(info?.counts));
+  const [shownTab, setShownTab] = useState(''); // the health list that `ids` holds
   const [historyRows, setHistoryRows] = useState<any[]>([]);
 
   const key = sectionKey(view);
@@ -108,10 +102,15 @@ export function LibraryView({ view, embedded = false }: { view: View; embedded?:
                 ? { kind: healthTab }
                 : { kind: 'all' };
         if (view.kind === 'search' && !debounced && !cleaned) r = [];
-        else r = await call('library.query', { scope, text: debounced, filter: cleaned, sort });
+        else {
+          // tracks that share a UUID stand next to each other
+          const order = view.kind === 'health' && healthTab === 'conflicts' && !sort.length ? [{ field: 'uuid', desc: false }] : sort;
+          r = await call('library.query', { scope, text: debounced, filter: cleaned, sort: order });
+        }
       }
       if (live) {
         setIds(r);
+        setShownTab(healthTab);
         setLoading(false);
       }
     })().catch((e) => {
@@ -158,7 +157,7 @@ export function LibraryView({ view, embedded = false }: { view: View; embedded?:
     openMenu(e, items);
   };
 
-  const sortLabel = sort.length ? sort.map((s) => fieldLabel(DISPLAY_FIELDS.find((f) => f.sortField === s.field)?.name ?? s.field) + (s.desc ? ' ↓' : ' ↑')).join(', ') : isStatic ? 'Playlist order' : 'Folder order';
+  const sortLabel = sort.length ? sort.map((s) => fieldLabel(DISPLAY_FIELDS.find((f) => f.sortField === s.field)?.name ?? s.field) + (s.desc ? ' ↓' : ' ↑')).join(', ') : isStatic ? 'Playlist order' : view.kind === 'health' && healthTab === 'conflicts' ? 'By UUID' : 'Folder order';
 
   const moreMenu = (e: React.MouseEvent) =>
     openMenu(e, [
@@ -265,46 +264,34 @@ export function LibraryView({ view, embedded = false }: { view: View; embedded?:
         </div>
       )}
 
-      {view.kind === 'health' && (
-        <div className="health-tabs">
-          <Segmented value={healthTab} options={HEALTH_TABS.map((t) => ({ ...t, label: `${t.label} (${info?.counts?.[t.value] ?? 0})` }))} onChange={setHealthTab} />
-          <p className="muted small">{healthHelp(healthTab)}</p>
-          {healthTab === 'missing' && ids.length > 0 && (
-            <button className="btn small danger" onClick={async () => {
-              if (await confirmDialog('Forget missing files', `Remove ${ids.length} missing entries from the library? Play history and ratings stay in the statistics, and playlists remember the tracks: they come back if the files reappear in a monitored folder.`, 'Forget entries', true)) {
-                await call('library.purge', { ids });
-              }
-            }}>
-              Forget these entries…
-            </button>
-          )}
+      {view.kind === 'health' && <HealthPanel tab={healthTab} onTab={setHealthTab} ids={shownTab === healthTab ? ids : []} filtered={!!(debounced || cleaned)} />}
+
+      {!(view.kind === 'health' && !ids.length && !text && !showFilter) && (
+        <div className="toolbar">
+          <div className="searchbox">
+            <Icon name="search" size={15} />
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={view.kind === 'search' ? 'Search title, artist, genre, file name, any tag…' : view.kind === 'health' ? 'Filter this list' : `Filter ${label}`}
+              autoFocus={view.kind === 'search'}
+            />
+            {text && (
+              <button className="icon-btn small" onClick={() => setText('')}>
+                <Icon name="x" size={13} />
+              </button>
+            )}
+          </div>
+          <button className={'btn ghost' + (showFilter ? ' on' : '')} onClick={() => setShowFilter(!showFilter)} title="Advanced conditions">
+            <Icon name="filter" size={15} /> Conditions
+          </button>
+          <span className="grow" />
+          <button className="btn ghost" onClick={sortMenu} title="Sort">
+            <Icon name="sort" size={15} /> {sortLabel}
+          </button>
+          <DisplayModeSwitch />
         </div>
       )}
-
-      <div className="toolbar">
-        <div className="searchbox">
-          <Icon name="search" size={15} />
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={view.kind === 'search' ? 'Search title, artist, genre, file name, any tag…' : `Filter ${label}`}
-            autoFocus={view.kind === 'search'}
-          />
-          {text && (
-            <button className="icon-btn small" onClick={() => setText('')}>
-              <Icon name="x" size={13} />
-            </button>
-          )}
-        </div>
-        <button className={'btn ghost' + (showFilter ? ' on' : '')} onClick={() => setShowFilter(!showFilter)} title="Advanced conditions">
-          <Icon name="filter" size={15} /> Conditions
-        </button>
-        <span className="grow" />
-        <button className="btn ghost" onClick={sortMenu} title="Sort">
-          <Icon name="sort" size={15} /> {sortLabel}
-        </button>
-        <DisplayModeSwitch />
-      </div>
       {showFilter && (
         <div className="filter-panel">
           <ConditionBuilder value={filter} onChange={setFilter} />
@@ -324,37 +311,21 @@ export function LibraryView({ view, embedded = false }: { view: View; embedded?:
             ? (pos) => [{ label: pos.length > 1 ? `Remove ${pos.length} from playlist` : 'Remove from playlist', icon: 'x', run: () => call('playlists.remove', { id: (view as any).id, positions: pos }) }]
             : undefined
         }
-        empty={emptyText(view, loading, !!(debounced || cleaned), info)}
+        empty={emptyText(view, loading, !!(debounced || cleaned), info, healthTab)}
       />
     </div>
   );
 }
 
-function emptyText(v: View, loading: boolean, filtered: boolean, info: any) {
+function emptyText(v: View, loading: boolean, filtered: boolean, info: any, healthTab: string) {
   if (loading) return '';
   if (filtered) return 'No tracks match.';
   if (v.kind === 'search') return 'Type to search across every tag, or open Conditions for advanced filters (format, bitrate, sample rate, plays, rating…).';
   if (v.kind === 'folder' && !info?.roots?.length) return 'Add a music folder (Folders → +) to build your library.';
   if (v.kind === 'playlist') return 'This playlist is empty. Drag tracks onto “Playlists” in the sidebar, or use “Add to playlist”.';
   if (v.kind === 'history') return 'Tracks you play appear here.';
-  if (v.kind === 'health') return 'Nothing to report here.';
+  if (v.kind === 'health') return healthEmpty[healthTab];
   return 'No tracks.';
-}
-
-function healthHelp(tab: string) {
-  switch (tab) {
-    case 'conflicts':
-      return 'These files share a UUID with another file. Nothing is merged: each file keeps its own library entry. Fix the UUID tag (Edit metadata) to resolve the conflict.';
-    case 'missing':
-      return 'Files that disappeared from a monitored folder. Their ratings and play history are kept, and they are restored automatically if they reappear (also when moved inside your folders).';
-    case 'offline':
-      return 'Files on a drive or folder that is currently unavailable (for example an unplugged disk). They come back automatically.';
-    case 'unreadable':
-      return 'Files that could not be decoded or whose tags could not be read.';
-    case 'no_uuid':
-      return 'Files without a valid UUID in the configured UUID tag. They play and count plays normally; their statistics are tied to the file.';
-  }
-  return '';
 }
 
 export { fetchTracks };
