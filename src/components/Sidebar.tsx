@@ -5,7 +5,7 @@ import { addToPlaylist, folderMenu, newPlaylistWith, playFolder } from '../lib/a
 import { naturalCompare } from '../lib/sortkey';
 import { plural } from '../lib/format';
 import { Icon } from './Icon';
-import { openMenu } from './ui';
+import { openMenu, pressable } from './ui';
 import { DRAG_MIME } from './TrackView';
 import { Spectrum } from './Spectrum';
 
@@ -81,6 +81,16 @@ function FolderNode({ node, depth, ctx }: { node: Node; depth: number; ctx: Tree
       <div
         className={'tree-item' + (ctx.active === node.path ? ' active' : '')}
         style={{ paddingLeft: 10 + depth * 14 }}
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-selected={ctx.active === node.path}
+        aria-expanded={sub ? isOpen : undefined}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+          if (e.key === 'Enter') navigate({ kind: 'folder', path: node.path });
+          else if (plain && sub && ((e.key === 'ArrowRight' && !isOpen) || (e.key === 'ArrowLeft' && isOpen))) ctx.toggle(node.path);
+        }}
         onClick={() => navigate({ kind: 'folder', path: node.path })}
         onDoubleClick={(e) => {
           if ((e.target as HTMLElement).closest('.twisty')) return;
@@ -123,7 +133,14 @@ function NavItem({ icon, label, view, badge, match, className, ...rest }: { icon
   const active = match ? match(cur) : cur.kind === view.kind;
   // className is taken out of `rest`: spread after ours it would replace it
   return (
-    <div {...rest} className={'nav-item' + (active ? ' active' : '') + (className ? ' ' + className : '')} onClick={() => navigate(view)}>
+    <div
+      {...rest}
+      className={'nav-item' + (active ? ' active' : '') + (className ? ' ' + className : '')}
+      role="link"
+      aria-current={active ? 'page' : undefined}
+      onClick={() => navigate(view)}
+      {...pressable(() => navigate(view))}
+    >
       <Icon name={icon} size={17} />
       <span>{label}</span>
       {badge ? <span className="badge">{badge}</span> : null}
@@ -212,9 +229,14 @@ export function Sidebar() {
             <Icon name="plus" size={14} />
           </button>
         </div>
+        <div role="tree" aria-label="Folders">
         <div
           className={'tree-item all' + (view.kind === 'folder' && view.path === null ? ' active' : '')}
+          role="treeitem"
+          aria-level={1}
+          aria-selected={view.kind === 'folder' && view.path === null}
           onClick={() => navigate({ kind: 'folder', path: null })}
+          {...pressable(() => navigate({ kind: 'folder', path: null }))}
           onDoubleClick={() => ui.folderDoubleClick === 'play' && playFolder(null)}
           onContextMenu={(e) =>
             folderMenu(e, null, {
@@ -232,6 +254,7 @@ export function Sidebar() {
         {tree.map((n) => (
           <FolderNode key={n.path} node={n} depth={0} ctx={ctx} />
         ))}
+        </div>
         {tree.length === 0 && (
           <button className="btn wide subtle" onClick={() => addFolders()}>
             <Icon name="plus" size={15} /> Add music folder

@@ -42,10 +42,31 @@ function Seek() {
     const r = ref.current!.getBoundingClientRect();
     return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * dur;
   };
+  const seek = (t: number) => {
+    const to = Math.max(0, Math.min(dur, t));
+    call('player.seek', { position: to });
+    // optimistic update for a snappy seek bar
+    useStore.setState((s) => (s.player ? { player: { ...s.player, position: to, ts: Date.now() } } : {}));
+  };
   return (
     <div
-      className="seek"
+      className={'seek' + (drag != null ? ' dragging' : '')}
       ref={ref}
+      role="slider"
+      tabIndex={0}
+      aria-label="Position"
+      aria-valuemin={0}
+      aria-valuemax={Math.floor(dur)}
+      aria-valuenow={Math.floor(drag ?? pos)}
+      aria-valuetext={`${fmtTime(drag ?? pos)} of ${fmtTime(dur)}`}
+      aria-disabled={!dur || undefined}
+      onKeyDown={(e) => {
+        if (!dur || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        const to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? pos + 5 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? pos - 5 : e.key === 'Home' ? 0 : null;
+        if (to == null) return;
+        e.preventDefault();
+        seek(to);
+      }}
       onPointerDown={(e) => {
         if (!dur) return;
         (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -62,9 +83,7 @@ function Seek() {
         if (drag == null) return;
         const t = at(e.clientX);
         setDrag(null);
-        call('player.seek', { position: t });
-        // optimistic update for a snappy seek bar
-        useStore.setState((s) => (s.player ? { player: { ...s.player, position: t, ts: Date.now() } } : {}));
+        seek(t);
       }}
     >
       <div className="seek-track">

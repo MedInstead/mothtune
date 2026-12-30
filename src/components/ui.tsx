@@ -4,6 +4,21 @@ import { create } from 'zustand';
 import { setAlertErrors, useStore } from '../lib/store';
 import { Icon } from './Icon';
 
+/**
+ * Makes a clickable row reachable with Tab and usable with Enter. Space is left
+ * alone on purpose: everywhere in the app it plays and pauses.
+ */
+export function pressable(run: () => void) {
+  return {
+    tabIndex: 0,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.target !== e.currentTarget) return;
+      e.preventDefault();
+      run();
+    },
+  };
+}
+
 // ------------------------------------------------------------ context menu
 export interface MenuItem {
   label?: string;
@@ -357,15 +372,20 @@ export function Stars({ value, onChange, size = 14 }: { value: number; onChange?
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
   return (
-    <div className="toasts">
+    <div className="toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={'toast ' + (t.kind || '')}>
-          <span>{t.text}</span>
+          <Icon name={t.kind === 'error' ? 'alert' : t.kind === 'ok' ? 'check' : 'info'} size={16} />
+          <span className="toast-text">{t.text}</span>
+          {(t.count ?? 1) > 1 && <span className="toast-count">{t.count} times</span>}
           {t.action && (
             <button className="btn small" onClick={t.action.run}>
               {t.action.label}
             </button>
           )}
+          <button className="icon-btn small" title="Dismiss" onClick={() => useStore.getState().dismissToast(t.id)}>
+            <Icon name="x" size={13} />
+          </button>
         </div>
       ))}
     </div>
@@ -376,7 +396,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   return (
     <div className="segmented">
       {options.map((o) => (
-        <button key={o.value} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)} title={o.title || o.label}>
+        <button key={o.value} className={o.value === value ? 'on' : ''} aria-pressed={o.value === value} onClick={() => onChange(o.value)} title={o.title || o.label}>
           {o.icon && <Icon name={o.icon} size={15} />}
           {o.label && <span>{o.label}</span>}
         </button>
@@ -385,14 +405,14 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   );
 }
 
-export function Toggle({ value, onChange, label, hint }: { value: boolean; onChange: (v: boolean) => void; label?: string; hint?: string }) {
+export function Toggle({ value, onChange, label, hint, name }: { value: boolean; onChange: (v: boolean) => void; label?: string; hint?: string; name?: string }) {
   return (
     <label className="toggle-row">
       <span className="toggle-text">
         {label && <span>{label}</span>}
         {hint && <small>{hint}</small>}
       </span>
-      <button className={'toggle' + (value ? ' on' : '')} role="switch" aria-checked={value} onClick={() => onChange(!value)}>
+      <button className={'toggle' + (value ? ' on' : '')} role="switch" aria-checked={value} aria-label={name ?? label} onClick={() => onChange(!value)}>
         <span />
       </button>
     </label>

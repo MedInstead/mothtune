@@ -6,7 +6,7 @@ import { ALL_CONTROLS, defaultUi, useStore } from '../lib/store';
 import { Area, defaultPresentation, DISPLAY_FIELDS, fieldLabel, fieldText, FieldStyle, Presentation, styleFor } from '../lib/meta';
 import { fetchTracks, Track } from '../lib/tracks';
 import { Icon } from '../components/Icon';
-import { confirmDialog, Segmented, Slider, Toggle } from '../components/ui';
+import { confirmDialog, Segmented, Slider, Toggle, pressable } from '../components/ui';
 import { addFolders } from '../components/Sidebar';
 import { showExport, showImport } from './StatsView';
 import { controlLabel } from '../components/PlayBar';
@@ -44,7 +44,7 @@ export function SettingsView({ section, sub }: { section?: string; sub?: string 
       <div className="settings-nav">
         <h1>Settings</h1>
         {SECTIONS.map((s) => (
-          <div key={s.id} className={'nav-item' + (sec === s.id ? ' active' : '')} onClick={() => setSec(s.id)}>
+          <div key={s.id} className={'nav-item' + (sec === s.id ? ' active' : '')} role="link" aria-current={sec === s.id ? 'page' : undefined} onClick={() => setSec(s.id)} {...pressable(() => setSec(s.id))}>
             <Icon name={s.icon} size={16} />
             <span>{s.label}</span>
             {s.id === 'health' && health > 0 && <span className="badge">{health}</span>}
@@ -418,12 +418,12 @@ function MetadataSettings() {
                 <span key={fi} className={'chip' + (field === f ? ' on' : '')} onClick={() => setField(f)}>
                   {fi > 0 && (
                     <button className="icon-btn tiny" title="Move left" onClick={(e) => { e.stopPropagation(); const l = [...line]; [l[fi - 1], l[fi]] = [l[fi], l[fi - 1]]; setLines(lines.map((x, k) => (k === li ? l : x))); }}>
-                      ‹
+                      <Icon name="chevLeft" size={11} />
                     </button>
                   )}
                   {fieldLabel(f)}
                   <button className="icon-btn tiny" title="Remove" onClick={(e) => { e.stopPropagation(); setLines(lines.map((x, k) => (k === li ? x.filter((_, j) => j !== fi) : x))); }}>
-                    ×
+                    <Icon name="x" size={11} />
                   </button>
                 </span>
               ))}
@@ -465,7 +465,7 @@ function MetadataSettings() {
                   <span key={i} className={'chip' + (field === f ? ' on' : '')} onClick={() => setField(f)}>
                     {fieldLabel(f)}
                     <button className="icon-btn tiny" onClick={(e) => { e.stopPropagation(); setP({ sidebarDetails: p.sidebarDetails.filter((_, k) => k !== i) }); }}>
-                      ×
+                      <Icon name="x" size={11} />
                     </button>
                   </span>
                 ))}
@@ -564,11 +564,11 @@ function PlaybarSettings() {
           >
             <Icon name="drag" size={14} />
             <span className="grow">{controlLabel(c.id)}</span>
-            <button className="icon-btn small" disabled={i === 0} onClick={() => move(i, i - 1)}>
-              ↑
+            <button className="icon-btn small" disabled={i === 0} title="Move up" onClick={() => move(i, i - 1)}>
+              <Icon name="up" size={13} />
             </button>
-            <button className="icon-btn small" disabled={i === list.length - 1} onClick={() => move(i, i + 1)}>
-              ↓
+            <button className="icon-btn small" disabled={i === list.length - 1} title="Move down" onClick={() => move(i, i + 1)}>
+              <Icon name="down" size={13} />
             </button>
             <Toggle value={c.visible} onChange={(v) => setUi({ playbar: list.map((x) => (x.id === c.id ? { ...x, visible: v } : x)) })} />
           </div>
@@ -717,10 +717,10 @@ function StatsSettings() {
       </div>
       <div className="btn-row">
         <button className="btn primary" onClick={showExport}>
-          <Icon name="download" size={15} /> Export play counts & playlists…
+          <Icon name="upload" size={15} /> Export play counts & playlists…
         </button>
         <button className="btn ghost" onClick={showImport}>
-          <Icon name="upload" size={15} /> Import play counts & playlists…
+          <Icon name="download" size={15} /> Import play counts & playlists…
         </button>
         <button className="btn ghost" onClick={() => useStore.getState().navigate({ kind: 'stats' })}>
           Import history & undo

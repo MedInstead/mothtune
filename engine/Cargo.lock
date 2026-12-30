@@ -966,7 +966,7 @@ dependencies = [
 
 [[package]]
 name = "mothtune-engine"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "base64",

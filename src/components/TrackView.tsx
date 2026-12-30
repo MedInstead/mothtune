@@ -412,7 +412,7 @@ function ListHeader({ sort, onSort }: { sort?: SortKey[]; onSort?: (s: SortKey[]
             <span>{fieldLabel(c.field)}</span>
             {s && (
               <span className="sort-ind">
-                {s.desc ? '▼' : '▲'}
+                <Icon name={s.desc ? 'down' : 'up'} size={11} />
                 {sort!.length > 1 ? prio + 1 : ''}
               </span>
             )}

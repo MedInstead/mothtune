@@ -189,6 +189,8 @@ export interface Toast {
   text: string;
   kind?: 'info' | 'error' | 'ok';
   action?: { label: string; run: () => void };
+  /** How often the same message came up while it was on screen. */
+  count?: number;
 }
 
 export interface WindowEnv {
@@ -229,11 +231,13 @@ interface Store {
   setUi: (patch: Partial<UiSettings>) => void;
   setConfig: (patch: Record<string, unknown>) => Promise<void>;
   toast: (text: string, kind?: Toast['kind'], action?: Toast['action']) => void;
+  dismissToast: (id: number) => void;
   refreshInfo: () => Promise<void>;
   refreshPlaylists: () => Promise<void>;
 }
 
 let toastId = 1;
+const toastTimers = new Map<number, number>();
 let uiSaveTimer: number | undefined;
 
 export const useStore = create<Store>((set, get) => ({
@@ -284,9 +288,18 @@ export const useStore = create<Store>((set, get) => ({
     set({ config: cfg });
   },
   toast: (text, kind = 'info', action) => {
-    const id = toastId++;
-    set({ toasts: [...get().toasts, { id, text, kind, action }] });
-    setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), kind === 'error' ? 7000 : 4000);
+    // the same message again: keep one toast and count it, instead of piling up
+    const same = get().toasts.find((t) => t.text === text && t.kind === kind);
+    const id = same?.id ?? toastId++;
+    if (same) set({ toasts: get().toasts.map((t) => (t.id === id ? { ...t, action, count: (t.count ?? 1) + 1 } : t)) });
+    else set({ toasts: [...get().toasts, { id, text, kind, action }] });
+    clearTimeout(toastTimers.get(id));
+    toastTimers.set(id, window.setTimeout(() => get().dismissToast(id), kind === 'error' ? 7000 : 4000));
+  },
+  dismissToast: (id) => {
+    clearTimeout(toastTimers.get(id));
+    toastTimers.delete(id);
+    set({ toasts: get().toasts.filter((t) => t.id !== id) });
   },
   refreshInfo: async () => {
     const info = await call('app.info');

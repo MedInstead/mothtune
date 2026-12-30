@@ -71,8 +71,8 @@ function SmartEditor({ pl, initial, close }: { pl: any | null; initial?: any; cl
                   </option>
                 ))}
               </select>
-              <button className="icon-btn small" onClick={() => setSort(sort.map((x, k) => (k === i ? { ...x, desc: !x.desc } : x)))}>
-                {s.desc ? '↓' : '↑'}
+              <button className="icon-btn small" title={s.desc ? 'Descending' : 'Ascending'} onClick={() => setSort(sort.map((x, k) => (k === i ? { ...x, desc: !x.desc } : x)))}>
+                <Icon name={s.desc ? 'down' : 'up'} size={12} />
               </button>
               <button className="icon-btn small" onClick={() => setSort(sort.filter((_, k) => k !== i))}>
                 <Icon name="x" size={12} />

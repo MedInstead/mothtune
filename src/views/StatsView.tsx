@@ -103,6 +103,8 @@ export function StatsView() {
 
   if (!data) return <div className="page" />;
   const labelFor = (k: string) => (data.timeline_unit === 'day' ? String(Number(k.slice(8))) : monthLabel(k));
+  // the year only where it starts, so the months fit in a narrow window
+  const axisLabel = (k: string, i: number) => (data.timeline_unit === 'day' || i === 0 || k.endsWith('-01') ? labelFor(k) : labelFor(k).replace(/\s*\d{4}$/, ''));
   const prevRange = range ? previousRange(range) : null;
 
   return (
@@ -113,8 +115,8 @@ export function StatsView() {
         if ((e.target as HTMLElement).closest('input, textarea, select')) return;
         openMenu(e, [
           { label: 'Recap…', icon: 'heart', disabled: !range, run: () => range && showRecap(range) },
-          { label: 'Import play counts & playlists…', icon: 'upload', run: () => showImport() },
-          { label: 'Export play counts & playlists…', icon: 'download', run: () => showExport() },
+          { label: 'Import play counts & playlists…', icon: 'download', run: () => showImport() },
+          { label: 'Export play counts & playlists…', icon: 'upload', run: () => showExport() },
           { separator: true },
           { label: 'Reset play counts…', icon: 'trash', danger: true, run: () => resetPlayCounts(null) },
         ]);
@@ -131,10 +133,10 @@ export function StatsView() {
             <Icon name="heart" size={15} /> Recap
           </button>
           <button className="btn ghost" onClick={() => showImport()}>
-            <Icon name="upload" size={15} /> Import
+            <Icon name="download" size={15} /> Import
           </button>
           <button className="btn ghost" onClick={() => showExport()}>
-            <Icon name="download" size={15} /> Export
+            <Icon name="upload" size={15} /> Export
           </button>
         </div>
       </div>
@@ -181,7 +183,7 @@ export function StatsView() {
           <span>different tracks</span>
           {prev && <em className={data.tracks >= prev.tracks ? 'up' : 'down'}>{delta(data.tracks, prev.tracks)}</em>}
         </div>
-        <div className="kpi">
+        <div className="kpi" title={data.top_artists[0]?.name}>
           <b>{data.top_artists[0]?.name ?? '—'}</b>
           <span>top artist</span>
         </div>
@@ -197,6 +199,8 @@ export function StatsView() {
             data={timeline.map((t) => ({ key: t.key, value: metric === 'plays' ? t.plays : t.seconds }))}
             compare={prevTimeline ? prevTimeline.map((t) => ({ key: t.key, value: metric === 'plays' ? t.plays : t.seconds })) : undefined}
             labelFor={labelFor}
+            axisLabel={axisLabel}
+            time={metric === 'seconds'}
             format={(v) => (metric === 'plays' ? plural(v, 'play') : fmtLong(v))}
             onPick={(k) => {
               if (data.timeline_unit === 'month') {
@@ -230,7 +234,7 @@ export function StatsView() {
               <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" />
             </div>
             <button className="btn small ghost" onClick={() => setDesc(!desc)} title="Sort by play count">
-              Plays {desc ? '↓' : '↑'}
+              Plays <Icon name={desc ? 'down' : 'up'} size={12} />
             </button>
             {tab === 'tracks' && (
               <button className="btn small ghost" onClick={() => playAll(topList.map((x: any) => x.file_id).filter(Boolean), 'Top tracks', 'ordered')}>

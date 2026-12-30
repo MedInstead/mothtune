@@ -183,7 +183,7 @@ export function LibraryView({ view, embedded = false }: { view: View; embedded?:
       ...(playlist
         ? [
             { separator: true } as MenuItem,
-            { label: 'Export as M3U8…', icon: 'download', run: () => exportPlaylist(playlist, ids) },
+            { label: 'Export as M3U8…', icon: 'upload', run: () => exportPlaylist(playlist, ids) },
             ...(playlist.kind === 'smart' ? [{ label: 'Edit rules…', icon: 'smart', run: () => editSmartPlaylist(playlist) } as MenuItem] : []),
             { label: 'Playlist options', icon: 'dots', run: () => playlistMenu(e, playlist) },
           ]

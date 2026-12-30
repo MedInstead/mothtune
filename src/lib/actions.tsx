@@ -550,7 +550,7 @@ export function playlistMenu(e: React.MouseEvent, p: any) {
     },
     { label: 'Duplicate', icon: 'plus', run: () => call('playlists.duplicate', { id: p.id }) },
     ...(p.unresolved ? [{ label: `Tracks not in this library (${p.unresolved})…`, icon: 'x', run: () => reviewUnresolved(p) } as MenuItem] : []),
-    { label: 'Export as M3U8…', icon: 'download', run: () => exportPlaylist(p) },
+    { label: 'Export as M3U8…', icon: 'upload', run: () => exportPlaylist(p) },
     { separator: true },
     { label: 'Delete…', icon: 'trash', danger: true, run: () => deletePlaylist(p) },
   ]);
@@ -582,7 +582,7 @@ export function newPlaylistMenu(e: React.MouseEvent) {
     { label: 'New playlist…', icon: 'playlist', run: () => newPlaylistWith([]) },
     { label: 'New smart playlist…', icon: 'smart', run: () => editSmartPlaylist(null) },
     { separator: true },
-    { label: 'Import M3U / M3U8…', icon: 'upload', run: () => importPlaylists() },
+    { label: 'Import M3U / M3U8…', icon: 'download', run: () => importPlaylists() },
   ]);
 }
 

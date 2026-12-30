@@ -35,13 +35,20 @@ function EqCurve({ eq }: { eq: any }) {
   useEffect(() => {
     call('eq.curve', eq).then(setPts);
   }, [JSON.stringify(eq)]);
-  const W = 800;
+  // drawn at the real width, so labels and handles are never stretched
+  const box = useRef<SVGSVGElement>(null);
+  const [W, setW] = useState(800);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setW(Math.max(1, Math.round(e.contentRect.width))));
+    ro.observe(box.current!);
+    return () => ro.disconnect();
+  }, []);
   const H = 180;
   const x = (f: number) => (Math.log10(f / 20) / 3) * W;
   const y = (db: number) => H / 2 - (db / 15) * (H / 2 - 8);
   const d = pts.map(([f, db], i) => `${i ? 'L' : 'M'}${x(f).toFixed(1)},${y(Math.max(-15, Math.min(15, db))).toFixed(1)}`).join(' ');
   return (
-    <svg className="eq-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+    <svg className="eq-curve" ref={box} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
       {[-12, -6, 0, 6, 12].map((db) => (
         <g key={db}>
           <line x1={0} x2={W} y1={y(db)} y2={y(db)} className={db === 0 ? 'zero' : 'grid'} />
@@ -144,7 +151,8 @@ export function SoundView() {
       <section className="card-section">
         <div className="section-head">
           <h3>ReplayGain</h3>
-          <Toggle value={cfg.replaygain_enabled} onChange={(v) => setConfig({ replaygain_enabled: v })} />
+          <span className="grow" />
+          <Toggle name="ReplayGain" value={cfg.replaygain_enabled} onChange={(v) => setConfig({ replaygain_enabled: v })} />
         </div>
         <div className={'settings-grid' + (cfg.replaygain_enabled ? '' : ' disabled')}>
           <label className="row">
@@ -165,7 +173,7 @@ export function SoundView() {
             Preset: {eq.preset} <Icon name="chevDown" size={13} />
           </button>
           <span className="grow" />
-          <Toggle value={eq.enabled} onChange={(v) => pushEq({ ...eq, enabled: v })} />
+          <Toggle name="Parametric equalizer" value={eq.enabled} onChange={(v) => pushEq({ ...eq, enabled: v })} />
         </div>
         <div className={eq.enabled ? '' : 'disabled'}>
           <EqCurve eq={eq} />

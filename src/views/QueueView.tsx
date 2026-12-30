@@ -117,7 +117,7 @@ export function QueueList({ q, compact }: { q: QueueData; compact?: boolean }) {
           </div>
         </>
       )}
-      {entries.length > 0 && (
+      {entries.length > 0 && (compact || nowSource || sel.size > 0) && (
         <div className="q-sub">
           <span>
             Queue · {plural(entries.length, 'track')} · {fmtLong(total)}
@@ -200,6 +200,8 @@ export function QueueList({ q, compact }: { q: QueueData; compact?: boolean }) {
   );
 }
 
+const HELP = 'Play / double-click starts a new queue (the previous one is kept as the Latest session until the next new queue). Play next and Add to queue add to this one.';
+
 export function QueueView() {
   const q = useQueue();
   const [sessions, setSessions] = useState<any[]>([]);
@@ -207,7 +209,11 @@ export function QueueView() {
   useEffect(() => {
     call('queue.sessions').then(setSessions);
   }, [qv]);
+  // the covers of a session belong to tracks that may not be loaded yet
+  useEffect(() => request(sessions.flatMap((s) => s.files.slice(0, 4))), [sessions]);
+  useTrackCache();
   if (!q) return null;
+  const length = q.entries.reduce((a, e) => a + (getTrack(e.file_id)?.duration || 0), 0);
   const setMode = (patch: any) => call('queue.setMode', patch).then((st) => useStore.setState({ player: { ...st, ts: Date.now() } }));
   return (
     <div
@@ -221,7 +227,7 @@ export function QueueView() {
       <div className="page-head">
         <div>
           <h1>Queue</h1>
-          <p className="muted">Play / double-click starts a new queue (the previous one is kept as the Latest session until the next new queue). Play next and Add to queue add to this one.</p>
+          <p className="muted">{q.entries.length ? `${plural(q.entries.length, 'track')} · ${fmtLong(length)}` : 'Empty'}</p>
         </div>
         <div className="head-actions">
           <button className="btn ghost" onClick={async () => {
@@ -265,49 +271,51 @@ export function QueueView() {
         <aside className="sessions">
           <h3>Sessions</h3>
           {sessions.length === 0 && <p className="muted small">The queue you last replaced appears here as the Latest session. Queues you save stay here until you delete them.</p>}
-          {sessions.map((s, i) => (
-            <div key={s.id} className={'session' + (s.saved ? '' : ' latest')}>
-              {!s.saved && <div className="session-tag">Latest session · replaced by the next new queue</div>}
-              {s.saved && i > 0 && !sessions[i - 1].saved && <div className="session-tag">Saved</div>}
+          {sessions.map((s) => (
+            <div key={s.id} className="session">
               <div className="session-covers">
-                {s.files.slice(0, 4).map((f: number, i: number) => (
-                  <Cover key={i} id={f} size={26} />
+                {s.files.slice(0, 4).map((f: number, k: number) => (
+                  <Cover key={k} id={f} size={s.files.length > 1 ? 23 : 48} />
                 ))}
               </div>
               <div className="session-text">
-                <div>{s.saved ? s.name || 'Session' : 'Latest session'}</div>
-                <small className="muted">
+                <div className="session-name">{s.saved ? s.name || 'Session' : 'Latest session'}</div>
+                <small>
                   {plural(s.count, 'track')} · {fmtDate(s.created_at, true)}
                 </small>
+                {!s.saved && <small>Replaced by the next new queue</small>}
               </div>
-              <button className="btn small ghost" title="Replace the queue with this session" onClick={() => call('queue.restoreSession', { id: s.id })}>
-                Restore
-              </button>
-              <button className="icon-btn small" title="Append to the queue" onClick={() => call('queue.restoreSession', { id: s.id, append: true })}>
-                <Icon name="plus" size={14} />
-              </button>
-              {!s.saved && (
-                <button className="icon-btn small" title="Keep this session permanently" onClick={async () => {
-                  const name = await prompt('Keep session', 'Session name', new Date(s.created_at * 1000).toLocaleString(), 'Save');
-                  if (name) {
-                    await call('queue.saveSession', { id: s.id, name });
-                    useStore.getState().toast('Session saved', 'ok');
+              <div className="session-actions">
+                <button className="btn small" title="Replace the queue with this session" onClick={() => call('queue.restoreSession', { id: s.id })}>
+                  Restore
+                </button>
+                <button className="icon-btn small" title="Append to the queue" onClick={() => call('queue.restoreSession', { id: s.id, append: true })}>
+                  <Icon name="plus" size={14} />
+                </button>
+                {!s.saved && (
+                  <button className="icon-btn small" title="Keep this session permanently" onClick={async () => {
+                    const name = await prompt('Keep session', 'Session name', new Date(s.created_at * 1000).toLocaleString(), 'Save');
+                    if (name) {
+                      await call('queue.saveSession', { id: s.id, name });
+                      useStore.getState().toast('Session saved', 'ok');
+                      call('queue.sessions').then(setSessions);
+                    }
+                  }}>
+                    <Icon name="save" size={14} />
+                  </button>
+                )}
+                <button className="icon-btn small" title="Delete" onClick={async () => {
+                  if (await confirmDialog('Delete session', s.saved ? 'Delete this saved queue?' : 'Delete the latest session?', 'Delete', true)) {
+                    await call('queue.deleteSession', { id: s.id });
                     call('queue.sessions').then(setSessions);
                   }
                 }}>
-                  <Icon name="save" size={14} />
+                  <Icon name="trash" size={14} />
                 </button>
-              )}
-              <button className="icon-btn small" title="Delete" onClick={async () => {
-                if (await confirmDialog('Delete session', s.saved ? 'Delete this saved queue?' : 'Delete the latest session?', 'Delete', true)) {
-                  await call('queue.deleteSession', { id: s.id });
-                  call('queue.sessions').then(setSessions);
-                }
-              }}>
-                <Icon name="trash" size={14} />
-              </button>
+              </div>
             </div>
           ))}
+          <p className="muted small sessions-help">{HELP}</p>
         </aside>
       </div>
     </div>

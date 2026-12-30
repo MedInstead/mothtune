@@ -217,7 +217,7 @@ export function PlaylistsView() {
             <Icon name="smart" size={15} /> Smart playlist
           </button>
           <button className="icon-btn" title="Import M3U / M3U8" onClick={() => importPlaylists()}>
-            <Icon name="upload" />
+            <Icon name="download" />
           </button>
         </div>
       </div>

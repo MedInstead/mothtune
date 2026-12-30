@@ -48,6 +48,7 @@ export function Spectrum({ className = '', height }: { className?: string; heigh
   const viz = useStore((s) => s.ui.viz);
   const playing = useStore((s) => !!s.player?.playing);
   const motion = useStore((s) => s.ui.motion);
+  const accent = useStore((s) => s.accent);
 
   useEffect(() => {
     install();
@@ -79,11 +80,11 @@ export function Spectrum({ className = '', height }: { className?: string; heigh
       if (cv.width !== w || cv.height !== h) {
         cv.width = w;
         cv.height = h;
+        // setting the size clears the picture
+        if (!raf) raf = requestAnimationFrame(draw);
       }
     };
     const ro = new ResizeObserver(resize);
-    ro.observe(cv);
-    resize();
     let last = performance.now();
     const draw = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -152,7 +153,8 @@ export function Spectrum({ className = '', height }: { className?: string; heigh
         const r = Math.min(bw / 2, 3 * (window.devicePixelRatio || 1));
         for (let i = 0; i < n; i++) {
           const x = i * slot + gap / 2;
-          const bh = Math.max(level[i] * h, r ? 1 : 0);
+          // at rest the bars stay as a line of dots, so the space reads as the spectrum
+          const bh = Math.max(level[i] * h, 2 * (window.devicePixelRatio || 1));
           const y = mirror ? (h - bh) / 2 : h - bh;
           ctx.globalAlpha = 0.55 + level[i] * 0.45;
           ctx.beginPath();
@@ -169,12 +171,14 @@ export function Spectrum({ className = '', height }: { className?: string; heigh
       if (active || playing) raf = requestAnimationFrame(draw);
       else raf = 0;
     };
-    raf = requestAnimationFrame(draw);
+    resize();
+    if (!raf) raf = requestAnimationFrame(draw);
+    ro.observe(cv);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [viz.bars, viz.style, viz.peaks, playing, motion]);
+  }, [viz.bars, viz.style, viz.peaks, playing, motion, accent]);
 
   return <canvas ref={ref} className={'spectrum ' + className} style={{ height, opacity: viz.opacity }} aria-hidden />;
 }

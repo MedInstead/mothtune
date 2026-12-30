@@ -1,31 +1,54 @@
 // Minimal SVG charts that follow the app's visual language.
 import { useState } from 'react';
 
+/** A round step so the scale has 3 to 5 lines; for time, whole minutes or hours. */
+function niceStep(max: number, time: boolean): number {
+  const raw = max / 4;
+  if (time) return [60, 300, 600, 900, 1800, 3600, 7200, 10800, 18000, 36000, 72000, 90000, 180000, 360000].find((s) => s >= raw) ?? Math.ceil(raw / 360000) * 360000;
+  const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
+  return Math.max(1, ((p >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]).find((m) => m * p >= raw) ?? 10) * p);
+}
+
 export function BarChart({
   data,
   height = 180,
   format = (v: number) => String(v),
   labelFor = (k: string) => k,
+  axisLabel = labelFor,
   compare,
   onPick,
+  time = false,
 }: {
   data: { key: string; value: number }[];
   height?: number;
   format?: (v: number) => string;
   labelFor?: (k: string) => string;
+  /** Shorter labels under the bars, if labelFor is too long for them. */
+  axisLabel?: (k: string, index: number) => string;
   compare?: { key: string; value: number }[];
   onPick?: (key: string) => void;
+  time?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...data.map((d) => d.value), ...(compare || []).map((d) => d.value));
+  const top = Math.max(1, ...data.map((d) => d.value), ...(compare || []).map((d) => d.value));
+  const step = niceStep(top, time);
+  const max = Math.ceil(top / step) * step;
   const n = Math.max(1, data.length);
   const W = 1000;
   const gap = n > 40 ? 1 : 4;
   const bw = W / n - gap;
-  const ticks = [0.25, 0.5, 0.75, 1];
+  const ticks = Array.from({ length: Math.round(max / step) }, (_, i) => ((i + 1) * step) / max);
+  const tickLabel = (v: number) => (time ? (v >= 3600 ? `${+(v / 3600).toFixed(1)}h` : `${Math.round(v / 60)}m`) : v.toLocaleString());
   const labelEvery = Math.ceil(n / 12);
   return (
     <div className="chart">
+      <div className="chart-scale" aria-hidden>
+        {ticks.map((t) => (
+          <span key={t} style={{ top: height - t * (height - 6) }}>
+            {tickLabel(t * max)}
+          </span>
+        ))}
+      </div>
       <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" style={{ height }}>
         {ticks.map((t) => (
           <line key={t} x1={0} x2={W} y1={height - t * (height - 6)} y2={height - t * (height - 6)} className="grid" />
@@ -46,7 +69,7 @@ export function BarChart({
       <div className="chart-labels">
         {data.map((d, i) => (
           <span key={d.key} style={{ left: `${((i + 0.5) / n) * 100}%` }}>
-            {i % labelEvery === 0 ? labelFor(d.key) : ''}
+            {i % labelEvery === 0 ? axisLabel(d.key, i) : ''}
           </span>
         ))}
       </div>

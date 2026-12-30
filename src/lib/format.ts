@@ -31,7 +31,7 @@ export function fmtSize(b: number): string {
 export function fmtDate(ts: number | null | undefined, withTime = false): string {
   if (!ts) return '';
   const d = new Date(ts * 1000);
-  return withTime ? d.toLocaleString() : d.toLocaleDateString();
+  return withTime ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : d.toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
 export function fmtRate(hz: number | null | undefined): string {

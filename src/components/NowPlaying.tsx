@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { artUrl, call } from '../lib/api';
 import { useStore } from '../lib/store';
 import { useTrack } from '../lib/tracks';
-import { fieldLabel, fieldRaw, fieldText, styleFor } from '../lib/meta';
+import { fieldLabel, fieldRaw, fieldText, Presentation, styleFor } from '../lib/meta';
 import { openEditor, rate, trackMenu } from '../lib/actions';
 import { usePosition } from './PlayBar';
 import { Icon } from './Icon';
@@ -56,7 +56,7 @@ export function NowPlaying() {
           <div className="rb-cover">
             <BigCover id={p.file_id} />
           </div>
-          {ui.viz.enabled && ui.viz.inNowPlaying && <Spectrum className="rb-spectrum" height={52} />}
+          {ui.viz.enabled && ui.viz.inNowPlaying && <Spectrum className="rb-spectrum" height={p.playing ? 52 : 10} />}
           <div className="rb-lines">
             {ui.presentation.sidebar.map((line, i) => {
               const parts = line.map((f) => ({ f, text: fieldText(t, f) })).filter((x) => x.text);
@@ -87,7 +87,7 @@ export function NowPlaying() {
               return (
                 <div key={f}>
                   <dt>{fieldLabel(f)}</dt>
-                  <dd style={styleFor(ui.presentation, 'sidebar', f)} data-field={f} data-value={fieldRaw(t, f)}>
+                  <dd style={detailStyle(ui.presentation, f)} data-field={f} data-value={fieldRaw(t, f)}>
                     {v}
                   </dd>
                 </div>
@@ -101,6 +101,15 @@ export function NowPlaying() {
       )}
     </aside>
   );
+}
+
+/** One size and brightness for the whole list, unless set for the right sidebar itself. */
+function detailStyle(p: Presentation, f: string): React.CSSProperties {
+  const css = styleFor(p, 'sidebar', f);
+  const own = p.areaStyles.sidebar?.[f];
+  if (own?.opacity == null) delete css.opacity;
+  if (own?.size == null) delete css.fontSize;
+  return css;
 }
 
 function BigCover({ id }: { id: number }) {
