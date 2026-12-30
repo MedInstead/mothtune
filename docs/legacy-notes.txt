@@ -1,3 +1,20 @@
+MOTHTUNE: LEGACY NOTES (ARCHIVED)
+==============================================================================
+
+These are the development notes from before version 0.3.0 (December 2026). They
+are kept for reference and are no longer updated, so some parts describe things
+that have changed since. For changes from 0.3.0 on, see CHANGELOG.md.
+
+The text of both files is unchanged:
+  Part 1   ASSUMPTIONS.txt        decisions, how things work, updates 1 to 6,
+                                  cloud sync, the first Android versions
+  Part 2   Made in Windows.txt    changes made on Windows, 2026-12-23
+
+
+==============================================================================
+PART 1: ASSUMPTIONS.txt
+==============================================================================
+
 MOTHTUNE DESKTOP — DECISIONS & ASSUMPTIONS
 ==========================================
 
@@ -757,3 +774,21 @@ Worked example
   - NOT tested: a real phone, the 32-bit build, Android 11 to 14 (the widget
     picks its size differently before Android 12), Bluetooth, real sound output,
     Google Drive sync, sending music files or M3U files to another app.
+
+
+==============================================================================
+PART 2: Made in Windows.txt
+==============================================================================
+
+Made in Windows
+===============
+
+2026-12-23
+- Clean multi-value tag display: artist, album artist, album, genre, composer, label and multi-value custom tags are shown as "A, B" instead of raw "A; B" in the grid, hybrid, list, right sidebar, queue, statistics, lyrics and editor views. Stored values stay unchanged, and tag context menus still split every value.
+- Right-click context menus almost everywhere: playback bar and mini now-playing area, right sidebar, title bar, queue panel and queue page, library and playlist pages, statistics, sound, settings, lyrics window, metadata editor, artwork pictures, and a global fallback menu for remaining areas. Text fields get Undo/Redo/Cut/Copy/Paste/Select all. Area-specific menus take priority over the fallback.
+- Save artwork from the metadata editor: the Artwork tab now has a "Save…" button and right-click "Save artwork…" action for embedded pictures and pending added images. Uses a native cross-platform save dialog and a new Electron save-file IPC; default file names come from artist, title and picture type and are sanitized for Windows/macOS/Linux.
+- App icon: the title bar's gradient music-note logo is now the application icon. Added build/icon.svg (source), build/icon.png (512 px, Linux/AppImage and in-app window icon) and build/icon.ico (multi-size, Windows exe and portable exe). Windows executable resource editing is enabled with signing still skipped, so Explorer, taskbar and shortcuts show the Mothtune icon on Windows and Linux.
+- Storage & cache settings page: Settings -> Storage & cache shows a breakdown of app data (artwork cache by type, library database with WAL/SHM files, playlist covers, database snapshots and Chromium browser caches) with a combined total. It can clear the artwork cache, clear Chromium HTTP/code/GPU/shader caches, open the data folder, delete individual snapshots, and keep only the 3 newest daily snapshots. Every destructive action asks for confirmation and never touches music files, the active library database, ratings, play history or playlists.
+- Smaller artwork cache: new full-cover cache files are stored as JPEG resized to at most 1024 px on the longest side (.full.jpg) instead of the original embedded picture bytes (.full). Old .full files from earlier versions are removed automatically when the engine starts and are reported separately on the Storage page until cleaned. Covers are rebuilt from the music file on demand.
+- Storage plumbing: engine RPCs storage.info, storage.clearArt, storage.deleteSnapshot and storage.pruneSnapshots; Electron IPC browser-cache-info, clear-browser-caches and open-path exposed through the preload bridge. Browser-cache handling only touches Chromium's known cache folders (Cache/art is excluded on Windows, where Electron userData and engine data share the same folder); cache files locked at runtime are retried once on the next start.
+- Audio output following: while Mothtune is open, "System default" now follows the operating system when the default playback device changes (for example headphones unplugged or plugged back in), and an explicitly selected output device switches back automatically when it reappears. The stream is reopened at the same playback position, paused state and volume/EQ settings are preserved, and switching back to "System default" from a specific device now reopens immediately.

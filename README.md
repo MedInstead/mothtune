@@ -15,7 +15,13 @@ The desktop app uses Electron and React, the Android app Kotlin and Compose.
 
 ## Building
 
-See [BUILD.txt](BUILD.txt). Design notes are in [ASSUMPTIONS.txt](ASSUMPTIONS.txt).
+See [BUILD.txt](BUILD.txt).
+
+## Changes
+
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version. Every change gets
+an entry there, in the same commit. Older development notes are archived in
+[docs/legacy-notes.txt](docs/legacy-notes.txt).
 
 ## License
 

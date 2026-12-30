@@ -33,11 +33,14 @@ Android
   2. ./build-native.sh          the engine with FFmpeg and TagLib (downloaded once)
   3. ./gradlew assembleRelease  the app
      Result: app/build/outputs/apk/release/app-release.apk   (Android 11 or newer)
-  The app is signed with ~/.android/debug.keystore of the computer that builds
-  it. Keep that file: phones only accept updates signed with the same key.
+  The app is signed with the private key named in
+  ~/.android/mothtune-signing.properties, or with ~/.android/debug.keystore if
+  that file is missing. Keep the key: phones only accept updates signed with the
+  same one.
 
 Your data
 ---------
   Library, statistics and settings:  Windows %APPDATA%\mothtune\
                                      Linux   ~/.local/share/mothtune/
-  Music files are never moved or renamed. See ASSUMPTIONS.txt for everything else.
+  Music files are never moved or renamed. What changed in each
+  version: CHANGELOG.md. Older notes: docs/legacy-notes.txt.
