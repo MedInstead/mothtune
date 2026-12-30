@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.medinstead.mothtune"
         minSdk = 30
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.4.2"
+        versionCode = 6
+        versionName = "0.5.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     buildFeatures { compose = true }

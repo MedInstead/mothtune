@@ -12,7 +12,11 @@ Versions 0.1 and 0.2 and the first Android app are described in
 
 ## Unreleased
 
-Linux and Windows. The Android app has the same engine but no buttons for the new
+Nothing yet.
+
+## 0.5.0 (2026-12-30)
+
+Linux and Windows. The Android app was not rebuilt; it has no buttons for the new
 UUID functions yet.
 
 ### Added
@@ -46,8 +50,8 @@ UUID functions yet.
 ### Known limits
 - WMA files can hold a UUID in `ALBUM`, `COMMENT` or `MUSICBRAINZ_TRACKID`, but not in
   `UUID`, `GROUPING` or `DESCRIPTION`. Mothtune says so; the tags stay as they were.
-- Tested on Linux with throwaway files in every supported format. Not yet tried on
-  Windows.
+- Tested on Linux with throwaway files in every supported format. The Windows engine was
+  tested under Wine only; the app has not been tried on a real Windows computer yet.
 
 ### Documentation
 - Added this changelog.

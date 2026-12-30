@@ -7,7 +7,7 @@ Windows
   It installs what it needs (MSYS2 and Node.js via winget, then Rust, FFmpeg
   and TagLib inside MSYS2), builds everything and produces
 
-      release\Mothtune-0.4.2-portable.exe
+      release\Mothtune-0.5.0-portable.exe
 
   One file, no installation. Takes 10-30 minutes the first time and about
   3 GB of disk space. Windows SmartScreen warns on first start because the
@@ -18,7 +18,7 @@ Linux
   1. Install the build tools and libraries (exact package names for Arch,
      Fedora and Debian/Ubuntu are at the top of build-linux.sh).
   2. Run:   ./build-linux.sh
-     Result: release/Mothtune-0.4.2.AppImage   (start it with ./release/Mothtune-0.4.2.AppImage)
+     Result: release/Mothtune-0.5.0.AppImage   (start it with ./release/Mothtune-0.5.0.AppImage)
      Or:    ./build-linux.sh --run    to build and start it without packaging.
 
   The AppImage uses the system's FFmpeg and TagLib, so they must be installed
