@@ -17,6 +17,7 @@ Versions 0.1 and 0.2 and the first Android app are described in
 - The old development notes ("ASSUMPTIONS" and "Made in Windows") are now one
   archived file, `docs/legacy-notes.txt`. Their text is unchanged.
 - `BUILD.txt`: corrected which key signs the Android app.
+- Added `CLAUDE.md`, so that Claude Code follows the rule above on every computer.
 
 ## 0.4.2 (2026-12-30)
 
